@@ -8,10 +8,12 @@ import {
   getCachedPRLabels,
   getCachedPRDetails,
   getCachedMergedPRs,
+  getCachedReviewDetails,
   mergeCommits,
   mergePRLabels,
   mergePRDetails,
   mergeMergedPRs,
+  mergeReviewDetails,
   getCoverage,
   expandCommitCoverage,
   expandPRLabelCoverage,
@@ -20,6 +22,7 @@ import {
   type CachedPRLabelResult,
   type CachedPRDetail,
   type CachedMergedPR,
+  type CachedReviewDetail,
 } from '@/lib/disk-cache';
 
 function getToken(request: NextRequest): string | null {
@@ -96,7 +99,26 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return NextResponse.json({ commits, prLabels, mergedPRs, coverage, prDetails });
+  // Get review details if requested
+  const reviewDetailKeysParam = searchParams.get('reviewDetailKeys');
+  let reviewDetails: Record<string, CachedReviewDetail[]> = {};
+  if (reviewDetailKeysParam !== null) {
+    const keys = reviewDetailKeysParam.split(',').filter(Boolean);
+    if (keys.length > 0) {
+      const detailsMap = getCachedReviewDetails(cache, keys);
+      reviewDetails = Object.fromEntries(detailsMap);
+    } else {
+      // Empty param = return all review details for the requested repos
+      for (const [key, details] of Object.entries(cache.reviewDetails || {})) {
+        const repoKey = key.split('#')[0];
+        if (repos.includes(repoKey)) {
+          reviewDetails[key] = details;
+        }
+      }
+    }
+  }
+
+  return NextResponse.json({ commits, prLabels, mergedPRs, coverage, prDetails, reviewDetails });
 }
 
 /**
@@ -138,6 +160,11 @@ export async function POST(request: NextRequest) {
     for (const [repoKey, items] of Object.entries(body.mergedPRs)) {
       mergeMergedPRs(cache, repoKey, items as CachedMergedPR[]);
     }
+  }
+
+  // Merge review details
+  if (body.reviewDetails) {
+    mergeReviewDetails(cache, body.reviewDetails as Record<string, CachedReviewDetail[]>);
   }
 
   // Expand coverage boundaries (for gaps that returned zero results)
