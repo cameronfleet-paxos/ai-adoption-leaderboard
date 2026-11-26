@@ -106,6 +106,7 @@ function HomeContent() {
     opus: 0,
     sonnet: 0,
     haiku: 0,
+    fable: 0,
     unknown: 0,
   }), []);
 

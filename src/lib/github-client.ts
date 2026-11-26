@@ -95,6 +95,22 @@ export const CLAUDE_MODELS: Record<ClaudeModel, ClaudeModelInfo> = {
   },
 };
 
+export function isAgentLogin(login: string | null | undefined): boolean {
+  return login === 'claude[bot]' || login?.endsWith('-agent[bot]') === true;
+}
+
+export function countAgentCommitsByDay(
+  commits: ReadonlyArray<{ date: string; aiTool: AITool }>,
+): Record<string, number> {
+  return commits.reduce<Record<string, number>>((counts, commit) => {
+    if (commit.aiTool === 'agent') {
+      const day = new Date(commit.date).toISOString().split('T')[0];
+      counts[day] = (counts[day] || 0) + 1;
+    }
+    return counts;
+  }, {});
+}
+
 export interface Repository {
   owner: string;
   name: string;
@@ -330,7 +346,7 @@ function analyzeCommits(
     const agentUserSHAs = new Set<string>();
     for (const commit of allCommits) {
       const username = commit.author?.login;
-      if (username && username.endsWith('-agent[bot]')) {
+      if (isAgentLogin(username)) {
         agentUserSHAs.add(commit.sha);
       }
     }
@@ -1169,7 +1185,7 @@ export function categorizePR(
   agentUsernames: Set<string>,
 ): PRCategory {
   // Agent: PR author ends with -agent[bot] or is in agentUsernames
-  if (prAuthor.endsWith('-agent[bot]') || agentUsernames.has(prAuthor)) {
+  if (isAgentLogin(prAuthor) || agentUsernames.has(prAuthor)) {
     return 'agent';
   }
 
@@ -2414,4 +2430,3 @@ export async function validateTokenClient(token: string): Promise<boolean> {
     return false;
   }
 }
-

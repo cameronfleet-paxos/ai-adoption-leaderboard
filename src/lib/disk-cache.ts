@@ -58,6 +58,16 @@ export interface CachedMergedPR {
   mergedAt: string;
 }
 
+export interface CachedReviewDetail {
+  reviewerLogin: string;
+  reviewerAvatarUrl: string;
+  state: string; // APPROVED | CHANGES_REQUESTED | COMMENTED
+  submittedAt: string;
+  prTitle: string;
+  prAuthor: string;
+  prUrl: string;
+}
+
 interface RepoSection<T> {
   latestDate: string;
   earliestDate: string;
@@ -71,6 +81,7 @@ export interface DiskCache {
   prLabelResults: Record<string, RepoSection<CachedPRLabelResult>>;
   prDetails: Record<string, CachedPRDetail>;
   mergedPRs: Record<string, RepoSection<CachedMergedPR>>; // per-repo merged PR listings
+  reviewDetails: Record<string, CachedReviewDetail[]>; // keyed by "owner/repo#number"
 }
 
 export interface CoverageGap {
@@ -92,7 +103,7 @@ const CACHE_FILE = path.join(CACHE_DIR, 'cache.json');
 // --- Helpers ---
 
 function emptyCache(): DiskCache {
-  return { version: 1, lastWrittenAt: new Date().toISOString(), commits: {}, prLabelResults: {}, prDetails: {}, mergedPRs: {} };
+  return { version: 1, lastWrittenAt: new Date().toISOString(), commits: {}, prLabelResults: {}, prDetails: {}, mergedPRs: {}, reviewDetails: {} };
 }
 
 export function readCache(): DiskCache {
@@ -106,6 +117,9 @@ export function readCache(): DiskCache {
     }
     if (!parsed.mergedPRs) {
       parsed.mergedPRs = {};
+    }
+    if (!parsed.reviewDetails) {
+      parsed.reviewDetails = {};
     }
     return parsed as DiskCache;
   } catch {
@@ -268,6 +282,27 @@ export function mergePRDetails(
   items: Record<string, CachedPRDetail>,
 ): void {
   Object.assign(cache.prDetails, items);
+}
+
+// --- Review Details ---
+
+export function getCachedReviewDetails(
+  cache: DiskCache,
+  keys: string[],
+): Map<string, CachedReviewDetail[]> {
+  const result = new Map<string, CachedReviewDetail[]>();
+  for (const key of keys) {
+    const details = cache.reviewDetails[key];
+    if (details) result.set(key, details);
+  }
+  return result;
+}
+
+export function mergeReviewDetails(
+  cache: DiskCache,
+  items: Record<string, CachedReviewDetail[]>,
+): void {
+  Object.assign(cache.reviewDetails, items);
 }
 
 // --- Merged PR Listings ---

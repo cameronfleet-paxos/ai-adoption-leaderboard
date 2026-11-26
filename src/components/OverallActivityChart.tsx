@@ -4,7 +4,7 @@ import { useMemo, useState, useCallback } from 'react';
 import { BarChart3 } from 'lucide-react';
 import { ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import type { AITool, ClaudeModel } from '@/lib/github-client';
+import { countAgentCommitsByDay, type AITool, type ClaudeModel } from '@/lib/github-client';
 
 interface CommitDetail {
   sha: string;
@@ -42,17 +42,16 @@ export function OverallActivityChart({ leaderboard, isLoading, hasSelectedRepos 
     const agentByDay: Record<string, number> = {};
 
     for (const entry of leaderboard) {
-      const isAgent = entry.username.endsWith('-agent[bot]');
       for (const commit of entry.commitDetails) {
         const day = new Date(commit.date).toISOString().split('T')[0];
         aiByDay[day] = (aiByDay[day] || 0) + 1;
       }
+      for (const [day, count] of Object.entries(countAgentCommitsByDay(entry.commitDetails))) {
+        agentByDay[day] = (agentByDay[day] || 0) + count;
+      }
       for (const dateStr of (entry.allCommitDates || [])) {
         const day = new Date(dateStr).toISOString().split('T')[0];
         totalByDay[day] = (totalByDay[day] || 0) + 1;
-        if (isAgent) {
-          agentByDay[day] = (agentByDay[day] || 0) + 1;
-        }
       }
     }
 
